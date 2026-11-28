@@ -48,4 +48,5 @@ dependencies {
 
     implementation(libs.okhttp3)
     implementation(libs.gson)
+    implementation(libs.androidx.work.runtime.ktx)
 }

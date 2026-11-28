@@ -1,0 +1,32 @@
+package com.example.paymentreceiver.receiver
+
+import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import com.example.paymentreceiver.service.PaymentReceiverService
+import com.example.paymentreceiver.worker.SyncScheduler
+
+class BootReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == "android.intent.action.QUICKBOOT_POWERON"
+        ) {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (hasPermission) {
+                PaymentReceiverService.startService(context)
+                SyncScheduler.schedulePeriodicSync(context)
+                SyncScheduler.scheduleImmediateSync(context)
+            }
+        }
+    }
+}

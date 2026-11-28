@@ -80,6 +80,7 @@ class PaymentMessageAdapter : ListAdapter<PaymentMessage, PaymentMessageAdapter.
         private val tvSenderName: TextView = itemView.findViewById(R.id.tvSenderName)
         private val tvSenderNumber: TextView = itemView.findViewById(R.id.tvSenderNumber)
         private val tvTimestamp: TextView = itemView.findViewById(R.id.tvTimestamp)
+        private val tvSyncStatus: TextView = itemView.findViewById(R.id.tvSyncStatus)
         private val tvTransactionId: TextView = itemView.findViewById(R.id.tvTransactionId)
         private val tvReason: TextView = itemView.findViewById(R.id.tvReason)
 
@@ -88,27 +89,36 @@ class PaymentMessageAdapter : ListAdapter<PaymentMessage, PaymentMessageAdapter.
             val formattedDate = DateFormat.format("MMM dd, yyyy • HH:mm:ss", Date(message.timestamp))
             tvTimestamp.text = formattedDate
 
+            if (message.isSynced) {
+                tvSyncStatus.text = "Synced"
+                tvSyncStatus.setTextColor(Color.parseColor("#2E7D32"))
+                tvSyncStatus.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_synced, 0, 0, 0)
+            } else {
+                tvSyncStatus.text = "Pending"
+                tvSyncStatus.setTextColor(Color.parseColor("#E65100"))
+                tvSyncStatus.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_pending, 0, 0, 0)
+            }
+
             if (message.amount.isNotBlank()) {
                 tvAmount.text = "Amount: ${message.amount}"
                 tvAmount.visibility = View.VISIBLE
             } else {
                 tvAmount.visibility = View.GONE
             }
-            tvSenderName.text = "Sender Name: ${message.senderName}"
-            tvSenderNumber.text = "Sender Number: ${message.senderNumber}"
 
-//            if (message.senderName.isNotBlank() && message.senderNumber.isNotBlank()) {
-//                tvSenderNumber.text = "From: ${message.senderName} (${message.senderNumber})"
-//                tvSenderNumber.visibility = View.VISIBLE
-//            } else if (message.senderNumber.isNotBlank()) {
-//                tvSenderNumber.text = "From: ${message.senderNumber}"
-//                tvSenderNumber.visibility = View.VISIBLE
-//            } else if (message.senderName.isNotBlank()) {
-//                tvSenderNumber.text = "From: ${message.senderName}"
-//                tvSenderNumber.visibility = View.VISIBLE
+//            if (message.senderName.isNotBlank()) {
+//                tvSenderName.text = "Sender Name: ${message.senderName}"
+//                tvSenderName.visibility = View.VISIBLE
 //            } else {
-//                tvSenderNumber.visibility = View.GONE
+//                tvSenderName.visibility = View.GONE
 //            }
+
+            if (message.senderNumber.isNotBlank()) {
+                tvSenderNumber.text = "Sender Number: ${message.senderNumber}"
+                tvSenderNumber.visibility = View.VISIBLE
+            } else {
+                tvSenderNumber.visibility = View.GONE
+            }
 
             if (message.transactionId.isNotBlank()) {
                 tvTransactionId.text = "TxID: ${message.transactionId}"

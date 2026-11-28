@@ -18,5 +18,6 @@ data class PaymentMessage(
     val senderName: String = "",
     val amount: String = "",
     val transactionId: String = "",
-    val reason: String = ""
+    val reason: String = "",
+    val isSynced: Boolean = false
 )

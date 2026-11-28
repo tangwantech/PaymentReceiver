@@ -8,6 +8,7 @@ import com.example.paymentreceiver.data.Messages
 import com.example.paymentreceiver.data.PaymentMessage
 import com.example.paymentreceiver.data.SmsRepository
 import com.example.paymentreceiver.repositories.RestRepository
+import com.example.paymentreceiver.worker.SyncScheduler
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +26,7 @@ enum class ProviderFilter(val displayName: String) {
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private var restRepo =  RestRepository()
+    private var restRepo = RestRepository()
     private val repository = SmsRepository(application)
     private var _messages = ArrayList<PaymentMessage>()
 
@@ -57,6 +58,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isSyncing.value = true
             try {
                 repository.syncMessagesFromInbox()
+                SyncScheduler.scheduleImmediateSync(getApplication())
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -71,27 +73,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateMessages(temp: List<PaymentMessage>){
+    fun updateMessages(temp: List<PaymentMessage>) {
         _messages.clear()
         _messages.addAll(temp)
-        _messages.add(PaymentMessage(sender="Elice", body = "", timestamp = 0, senderNumber = "658667466", senderName = "Elice", amount = "100", transactionId = "12345678911", reason = "3tk6qub"))
         sendToServer()
     }
 
-    fun sendToServer(){
+    fun sendToServer() {
+        val pendingMessages = _messages.filter { !it.isSynced }
+        if (pendingMessages.isEmpty()) return
 
-        val messages = JSONObject(Gson().toJson(Messages(_messages)))
-        val params = hashMapOf<String, Any>("messages" to messages)
+        val messagesPayload = JSONObject(Gson().toJson(Messages(pendingMessages)))
+        val params = hashMapOf<String, Any>("messages" to messagesPayload)
 
-        restRepo.query(params, object : RestRepository.OnQueryListener{
+        restRepo.query(params, object : RestRepository.OnQueryListener {
             override fun onSuccess(result: String) {
-                Log.d("Result", result)
+                viewModelScope.launch {
+                    val ids = pendingMessages.map { it.id }.filter { it != 0L }
+                    if (ids.isNotEmpty()) {
+                        repository.markAsSynced(ids)
+                    }
+                }
             }
 
             override fun onError(error: String?) {
-                Log.e("Result", "Error: $error")
+                Log.e("MainViewModel", "Server sync error: $error")
             }
-        }
-        )
+        })
     }
 }

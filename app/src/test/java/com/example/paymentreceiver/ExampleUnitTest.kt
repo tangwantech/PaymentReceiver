@@ -15,7 +15,7 @@ class ExampleUnitTest {
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("ANITA NEC", parsed.senderName)
         assertEquals("658456328", parsed.senderNumber)
-        assertEquals("1100 XAF", parsed.amount)
+        assertEquals("1100", parsed.amount)
         assertEquals("19750287609", parsed.transactionId)
         assertEquals("1", parsed.reason)
     }
@@ -25,6 +25,7 @@ class ExampleUnitTest {
         val sms = "You have received 5000 XAF from 237670000000. Financial Transaction Id: 12345678901234567890."
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("670000000", parsed.senderNumber)
+        assertEquals("5000", parsed.amount)
         assertEquals("12345678901234567890", parsed.transactionId)
     }
 
@@ -44,7 +45,7 @@ class ExampleUnitTest {
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("ANITA NEC", parsed.senderName)
         assertEquals("658456328", parsed.senderNumber)
-        assertEquals("1100 XAF", parsed.amount)
+        assertEquals("1100", parsed.amount)
         assertEquals("19750287609", parsed.transactionId)
         assertEquals("", parsed.reason)
     }
@@ -57,7 +58,7 @@ class ExampleUnitTest {
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("ANITA NEC", parsed.senderName)
         assertEquals("658456328", parsed.senderNumber)
-        assertEquals("1100 XAF", parsed.amount)
+        assertEquals("1100", parsed.amount)
         assertEquals("19750287609", parsed.transactionId)
         assertEquals("Payment for goods", parsed.reason)
     }
@@ -69,7 +70,7 @@ class ExampleUnitTest {
 
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("670000000", parsed.senderNumber)
-        assertEquals("5000 XAF", parsed.amount)
+        assertEquals("5000", parsed.amount)
         assertEquals("TXN12345", parsed.transactionId)
         assertEquals("value", parsed.reason)
     }
@@ -81,7 +82,7 @@ class ExampleUnitTest {
 
         val parsed = PaymentMessageParser.parse("MobileMoney", sms, 1000L)
         assertEquals("670000000", parsed.senderNumber)
-        assertEquals("5000 XAF", parsed.amount)
+        assertEquals("5000", parsed.amount)
         assertEquals("TXN12345", parsed.transactionId)
         assertEquals("", parsed.reason)
     }
@@ -91,7 +92,7 @@ class ExampleUnitTest {
         val sms = "You have received 10000 FCFA from 237699112233. Transaction ID: 987654. Message from sender: Fee payment."
         val parsed = PaymentMessageParser.parse("OrangeMoney", sms, 1000L)
         assertEquals("699112233", parsed.senderNumber)
-        assertEquals("10000 FCFA", parsed.amount)
+        assertEquals("10000", parsed.amount)
         assertEquals("987654", parsed.transactionId)
         assertEquals("Fee payment", parsed.reason)
     }

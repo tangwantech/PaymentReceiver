@@ -2,6 +2,7 @@ package com.example.paymentreceiver.data
 
 import android.content.Context
 import android.provider.Telephony
+import com.example.paymentreceiver.worker.SyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -67,7 +68,6 @@ class SmsRepository(private val context: Context) {
                 }
             }
 
-            // Delete from Room any message that was removed from the phone's inbox
             val messagesToRemoveFromRoom = currentRoomMessages.filter { roomMsg ->
                 val roomSig = createSignature(roomMsg.sender, roomMsg.body, roomMsg.timestamp)
                 !inboxSignatures.contains(roomSig)
@@ -79,6 +79,8 @@ class SmsRepository(private val context: Context) {
 
             if (messagesToInsert.isNotEmpty()) {
                 dao.insertAll(messagesToInsert)
+                SyncScheduler.scheduleImmediateSync(context)
+                SyncScheduler.schedulePeriodicSync(context)
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -93,7 +95,15 @@ class SmsRepository(private val context: Context) {
             if (!deletedSignatures.contains(sig)) {
                 val parsedMsg = PaymentMessageParser.parse(sender, body, timestamp)
                 dao.insert(parsedMsg)
+                SyncScheduler.scheduleImmediateSync(context)
+                SyncScheduler.schedulePeriodicSync(context)
             }
+        }
+    }
+
+    suspend fun markAsSynced(ids: List<Long>) = withContext(Dispatchers.IO) {
+        if (ids.isNotEmpty()) {
+            dao.markAsSynced(ids)
         }
     }
 

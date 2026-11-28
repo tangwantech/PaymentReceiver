@@ -56,6 +56,10 @@ class MainActivity : AppCompatActivity() {
             btnPermission.visibility = View.GONE
             registerSmsObserver()
             viewModel.syncInbox()
+            com.example.paymentreceiver.service.PaymentReceiverService.startService(this)
+            com.example.paymentreceiver.worker.ServerSyncManager.startSyncLoop(this)
+            com.example.paymentreceiver.worker.SyncScheduler.schedulePeriodicSync(this)
+            com.example.paymentreceiver.worker.SyncScheduler.scheduleImmediateSync(this)
         } else {
             showPermissionNeededUi()
         }
@@ -229,6 +233,10 @@ class MainActivity : AppCompatActivity() {
             btnPermission.visibility = View.GONE
             registerSmsObserver()
             viewModel.syncInbox()
+            com.example.paymentreceiver.service.PaymentReceiverService.startService(this)
+            com.example.paymentreceiver.worker.ServerSyncManager.startSyncLoop(this)
+            com.example.paymentreceiver.worker.SyncScheduler.schedulePeriodicSync(this)
+            com.example.paymentreceiver.worker.SyncScheduler.scheduleImmediateSync(this)
         } else {
             showPermissionNeededUi()
             requestSmsPermissions()

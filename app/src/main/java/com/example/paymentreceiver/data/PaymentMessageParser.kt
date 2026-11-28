@@ -15,21 +15,35 @@ object PaymentMessageParser {
         return body.contains("you have received", ignoreCase = true)
     }
 
+    private fun isValidName(candidate: String): Boolean {
+        if (candidate.isBlank()) return false
+        if (!candidate.any { it.isLetter() }) return false
+        val lower = candidate.lowercase()
+        return lower != "mobile" && lower != "orange" && lower != "your" && lower != "you"
+    }
+
     fun extractSenderName(body: String): String {
-        // Sender's name begins just after "from" and ends before phone number
-        val pattern = Pattern.compile("(?i)\\bfrom\\b\\s+(.*?)(?=\\s*\\(?\\+?(?:237)?(?:6\\d{8}|\\d{8,12})\\)?)")
-        val matcher = pattern.matcher(body)
-        if (matcher.find()) {
-            var name = matcher.group(1)?.trim() ?: ""
-            name = name.removeSuffix("(").trim()
-            if (name.isNotBlank() &&
-                !name.equals("mobile", ignoreCase = true) &&
-                !name.equals("orange", ignoreCase = true) &&
-                !name.equals("your", ignoreCase = true)
-            ) {
-                return name
+        val fromIdx = body.indexOf("from ", ignoreCase = true)
+        if (fromIdx == -1) return ""
+
+        val afterFrom = body.substring(fromIdx + 5).trim()
+
+        if (afterFrom.contains("(")) {
+            val candidate = afterFrom.substringBefore("(").trim()
+            if (isValidName(candidate)) {
+                return candidate
             }
         }
+
+        val pattern = Pattern.compile("^([A-Za-z\\s.'-]+?)(?=\\s*(?:\\+?237)?(?:6\\d{8}|\\d{9,12})|\\||$)")
+        val matcher = pattern.matcher(afterFrom)
+        if (matcher.find()) {
+            val candidate = matcher.group(1)?.trim() ?: ""
+            if (isValidName(candidate)) {
+                return candidate
+            }
+        }
+
         return ""
     }
 
@@ -60,10 +74,11 @@ object PaymentMessageParser {
     }
 
     fun extractAmount(body: String): String {
-        val pattern = Pattern.compile("(?i)you\\s+have\\s+received\\s+([\\d,.]+\\s*(?:XAF|FCFA|CFA|F|FRS)?|\\$[\\d,.]+)")
+        val pattern = Pattern.compile("(?i)you\\s+have\\s+received\\s+(?:\\$)?([\\d,.]+)")
         val matcher = pattern.matcher(body)
         if (matcher.find()) {
-            return matcher.group(1)?.trim() ?: ""
+            val rawAmount = matcher.group(1)?.trim() ?: ""
+            return rawAmount.replace(",", "").trim()
         }
         return ""
     }

@@ -16,6 +16,12 @@ interface PaymentMessageDao {
     @Query("SELECT * FROM payment_messages")
     suspend fun getAllMessagesDirect(): List<PaymentMessage>
 
+    @Query("SELECT * FROM payment_messages WHERE isSynced = 0")
+    suspend fun getUnsyncedMessages(): List<PaymentMessage>
+
+    @Query("UPDATE payment_messages SET isSynced = 1 WHERE id IN (:ids)")
+    suspend fun markAsSynced(ids: List<Long>)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(message: PaymentMessage)
 
