@@ -25,6 +25,7 @@ class SyncWorker(
         return if (isSuccess) {
             val syncedIds = unsyncedMessages.map { it.id }
             dao.markAsSynced(syncedIds)
+            SyncNotificationManager.showSyncSuccessNotification(applicationContext, syncedIds.size)
             Result.success()
         } else {
             Result.retry()

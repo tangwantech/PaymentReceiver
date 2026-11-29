@@ -12,35 +12,59 @@ object PaymentMessageParser {
 
     fun isValidMessage(sender: String?, body: String?): Boolean {
         if (!isValidSender(sender) || body.isNullOrBlank()) return false
-        return body.contains("you have received", ignoreCase = true)
+        val lower = body.lowercase()
+        return lower.contains("you have received") ||
+                lower.contains("cash in") ||
+                lower.contains("cashin")
     }
 
     private fun isValidName(candidate: String): Boolean {
         if (candidate.isBlank()) return false
         if (!candidate.any { it.isLetter() }) return false
         val lower = candidate.lowercase()
-        return lower != "mobile" && lower != "orange" && lower != "your" && lower != "you"
+        return lower != "mobile" && lower != "orange" && lower != "your" && lower != "you" && lower != "account"
     }
 
     fun extractSenderName(body: String): String {
-        val fromIdx = body.indexOf("from ", ignoreCase = true)
-        if (fromIdx == -1) return ""
-
-        val afterFrom = body.substring(fromIdx + 5).trim()
-
-        if (afterFrom.contains("(")) {
-            val candidate = afterFrom.substringBefore("(").trim()
-            if (isValidName(candidate)) {
-                return candidate
+        // Pattern 1: "initiated by <NAME> (<PHONE>)" or "initiated by <NAME>"
+        val initPattern = Pattern.compile("(?i)initiated\\s+by\\s+([A-Za-z\\s.'-]+?)(?=\\s*\\(|\\s*\\d|\\s*on\\b|$)")
+        val initMatcher = initPattern.matcher(body)
+        if (initMatcher.find()) {
+            val name = initMatcher.group(1)?.trim() ?: ""
+            if (isValidName(name)) {
+                return name
             }
         }
 
-        val pattern = Pattern.compile("^([A-Za-z\\s.'-]+?)(?=\\s*(?:\\+?237)?(?:6\\d{8}|\\d{9,12})|\\||$)")
-        val matcher = pattern.matcher(afterFrom)
-        if (matcher.find()) {
-            val candidate = matcher.group(1)?.trim() ?: ""
-            if (isValidName(candidate)) {
-                return candidate
+        // Pattern 2: "from <PHONE> <NAME>" e.g. "from 245454545 JOY STEVE"
+        val fromPhoneNamePattern = Pattern.compile("(?i)\\bfrom\\b\\s+(?:\\+?237)?\\d{8,12}\\s+([A-Za-z\\s.'-]+?)(?=\\.|\\||$)")
+        val fromPhoneNameMatcher = fromPhoneNamePattern.matcher(body)
+        if (fromPhoneNameMatcher.find()) {
+            val name = fromPhoneNameMatcher.group(1)?.trim() ?: ""
+            if (isValidName(name)) {
+                return name
+            }
+        }
+
+        // Pattern 3: "from <NAME> (<PHONE>)" e.g. "from ANITA NEC (237...)"
+        val fromIdx = body.indexOf("from ", ignoreCase = true)
+        if (fromIdx != -1) {
+            val afterFrom = body.substring(fromIdx + 5).trim()
+
+            if (afterFrom.contains("(")) {
+                val candidate = afterFrom.substringBefore("(").trim()
+                if (isValidName(candidate)) {
+                    return candidate
+                }
+            }
+
+            val pattern = Pattern.compile("^([A-Za-z\\s.'-]+?)(?=\\s*(?:\\+?237)?(?:6\\d{8}|\\d{9,12})|\\||$)")
+            val matcher = pattern.matcher(afterFrom)
+            if (matcher.find()) {
+                val candidate = matcher.group(1)?.trim() ?: ""
+                if (isValidName(candidate)) {
+                    return candidate
+                }
             }
         }
 
@@ -64,72 +88,34 @@ object PaymentMessageParser {
             }
         }
 
-        val fallbackPattern = Pattern.compile("\\b(?:237)?(6\\d{8})\\b|\\b237(\\d{9})\\b")
+        val fallbackPattern = Pattern.compile("(?:\\+?237)?\\s*\\(?(\\d{8,12})\\)?")
         val fallbackMatcher = fallbackPattern.matcher(body)
         if (fallbackMatcher.find()) {
-            return fallbackMatcher.group(1) ?: fallbackMatcher.group(2) ?: ""
+            var digits = fallbackMatcher.group(1) ?: ""
+            digits = digits.replace("+", "").replace("-", "").replace(" ", "")
+            if (digits.startsWith("237") && digits.length == 12) {
+                digits = digits.substring(3)
+            }
+            return digits
         }
 
         return ""
     }
 
     fun extractAmount(body: String): String {
-        val pattern = Pattern.compile("(?i)you\\s+have\\s+received\\s+(?:\\$)?([\\d,.]+)")
-        val matcher = pattern.matcher(body)
-        if (matcher.find()) {
-            val rawAmount = matcher.group(1)?.trim() ?: ""
-            return rawAmount.replace(",", "").trim()
+        val pattern1 = Pattern.compile("(?i)you\\s+have\\s+received\\s+(?:\\$)?([\\d,.]+)")
+        val matcher1 = pattern1.matcher(body)
+        if (matcher1.find()) {
+            return matcher1.group(1)?.replace(",", "")?.trim() ?: ""
         }
+
+        val pattern2 = Pattern.compile("(?i)(?:transaction\\s+)?amount\\s*[:=]?\\s*(?:\\$)?([\\d,.]+)")
+        val matcher2 = pattern2.matcher(body)
+        if (matcher2.find()) {
+            return matcher2.group(1)?.replace(",", "")?.trim() ?: ""
+        }
+
         return ""
-    }
-
-    fun extractTransactionId(body: String): String {
-        val priorityPattern = Pattern.compile("(?i)(?:financial\\s+)?transaction\\s*id\\s*[:=]?\\s*([a-zA-Z0-9]+)")
-        val priorityMatcher = priorityPattern.matcher(body)
-        var fallbackCandidate = ""
-        while (priorityMatcher.find()) {
-            val candidate = priorityMatcher.group(1)?.trim() ?: ""
-            if (isValidTransactionId(candidate)) {
-                if (candidate.length == 11 || candidate.length == 20) {
-                    return candidate
-                }
-                if (fallbackCandidate.isEmpty()) {
-                    fallbackCandidate = candidate
-                }
-            }
-        }
-        if (fallbackCandidate.isNotEmpty()) return fallbackCandidate
-
-        val pattern = Pattern.compile("(?i)(?:txn|trans|tx)\\s*(?:id|ref|reference)?\\s*[:=]?\\s*([a-zA-Z0-9]+)")
-        val matcher = pattern.matcher(body)
-        while (matcher.find()) {
-            val candidate = matcher.group(1)?.trim() ?: ""
-            if (isValidTransactionId(candidate)) {
-                if (candidate.length == 11 || candidate.length == 20) {
-                    return candidate
-                }
-                if (fallbackCandidate.isEmpty()) {
-                    fallbackCandidate = candidate
-                }
-            }
-        }
-        if (fallbackCandidate.isNotEmpty()) return fallbackCandidate
-
-        val refPattern = Pattern.compile("(?i)ref(?:erence)?\\s*[:=]?\\s*([a-zA-Z0-9]+)")
-        val refMatcher = refPattern.matcher(body)
-        while (refMatcher.find()) {
-            val candidate = refMatcher.group(1)?.trim() ?: ""
-            if (isValidTransactionId(candidate)) {
-                if (candidate.length == 11 || candidate.length == 20) {
-                    return candidate
-                }
-                if (fallbackCandidate.isEmpty()) {
-                    fallbackCandidate = candidate
-                }
-            }
-        }
-
-        return fallbackCandidate
     }
 
     private fun isValidTransactionId(candidate: String): Boolean {
@@ -140,7 +126,32 @@ object PaymentMessageParser {
             return false
         }
 
+        val lower = cleanCandidate.lowercase()
+        if (lower == "is" || lower == "note" || lower == "alpha" || lower == "numeric") return false
+
         return true
+    }
+
+    fun extractTransactionId(body: String): String {
+        val priorityPattern = Pattern.compile("(?i)(?:financial\\s+)?(?:transaction|txn|trans|tx)\\s*id\\s*[:=]?\\s*([a-zA-Z0-9._-]+)")
+        val priorityMatcher = priorityPattern.matcher(body)
+        while (priorityMatcher.find()) {
+            val candidate = priorityMatcher.group(1)?.trim()?.trimEnd('.') ?: ""
+            if (isValidTransactionId(candidate)) {
+                return candidate
+            }
+        }
+
+        val refPattern = Pattern.compile("(?i)ref(?:erence)?\\s*[:=]?\\s*([a-zA-Z0-9._-]+)")
+        val refMatcher = refPattern.matcher(body)
+        while (refMatcher.find()) {
+            val candidate = refMatcher.group(1)?.trim()?.trimEnd('.') ?: ""
+            if (isValidTransactionId(candidate)) {
+                return candidate
+            }
+        }
+
+        return ""
     }
 
     private fun cleanReasonText(text: String): String {
@@ -163,7 +174,7 @@ object PaymentMessageParser {
             return cleanReasonText(captured)
         }
 
-        val pattern = Pattern.compile("(?i)(?:reason|motif|note)\\s*[:=]?\\s*([^.\n;]*)")
+        val pattern = Pattern.compile("(?i)(?:reason|motif|note)\\s*[:=]\\s*([^.\n;]*)")
         val matcher = pattern.matcher(body)
         if (matcher.find()) {
             val captured = matcher.group(1)?.trim() ?: ""

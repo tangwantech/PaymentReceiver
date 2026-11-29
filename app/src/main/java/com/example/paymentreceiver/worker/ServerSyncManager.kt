@@ -35,6 +35,7 @@ object ServerSyncManager {
                         if (isSuccess) {
                             val ids = pendingMessages.map { it.id }
                             dao.markAsSynced(ids)
+                            SyncNotificationManager.showSyncSuccessNotification(appContext, ids.size)
                             Log.d(TAG, "Successfully synced ${ids.size} messages")
                         } else {
                             Log.w(TAG, "Failed to sync pending messages with server. Will retry in 5 seconds.")

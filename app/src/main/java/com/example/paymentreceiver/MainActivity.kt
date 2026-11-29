@@ -3,6 +3,7 @@ package com.example.paymentreceiver
 import android.Manifest
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,12 +26,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
+import com.example.paymentreceiver.data.PaymentMessage
+import com.example.paymentreceiver.service.PaymentReceiverService
 import com.example.paymentreceiver.ui.MainViewModel
 import com.example.paymentreceiver.ui.PaymentMessageAdapter
-import com.example.paymentreceiver.ui.ProviderFilter
+import com.example.paymentreceiver.worker.ServerSyncManager
+import com.example.paymentreceiver.worker.SyncScheduler
 import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -43,7 +47,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyStateLayout: LinearLayout
     private lateinit var tvEmptyState: TextView
     private lateinit var btnPermission: Button
-    private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var tvTotalTransactions: TextView
+    private lateinit var tvTotalAmount: TextView
 
     private var smsObserver: ContentObserver? = null
 
@@ -56,10 +61,10 @@ class MainActivity : AppCompatActivity() {
             btnPermission.visibility = View.GONE
             registerSmsObserver()
             viewModel.syncInbox()
-            com.example.paymentreceiver.service.PaymentReceiverService.startService(this)
-            com.example.paymentreceiver.worker.ServerSyncManager.startSyncLoop(this)
-            com.example.paymentreceiver.worker.SyncScheduler.schedulePeriodicSync(this)
-            com.example.paymentreceiver.worker.SyncScheduler.scheduleImmediateSync(this)
+            PaymentReceiverService.startService(this)
+            ServerSyncManager.startSyncLoop(this)
+            SyncScheduler.schedulePeriodicSync(this)
+            SyncScheduler.scheduleImmediateSync(this)
         } else {
             showPermissionNeededUi()
         }
@@ -72,14 +77,13 @@ class MainActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
         initViews()
         setupToolbar()
         setupRecyclerView()
-        setupBottomNavigation()
         setupBackNavigation()
         observeViewModel()
         checkAndRequestPermissions()
@@ -105,7 +109,8 @@ class MainActivity : AppCompatActivity() {
         emptyStateLayout = findViewById(R.id.emptyStateLayout)
         tvEmptyState = findViewById(R.id.tvEmptyState)
         btnPermission = findViewById(R.id.btnPermission)
-        bottomNavigation = findViewById(R.id.bottomNavigation)
+        tvTotalTransactions = findViewById(R.id.tvTotalTransactions)
+        tvTotalAmount = findViewById(R.id.tvTotalAmount)
 
         btnPermission.setOnClickListener {
             requestSmsPermissions()
@@ -144,25 +149,6 @@ class MainActivity : AppCompatActivity() {
                 toolbar.title = "Payment Receiver"
                 toolbar.navigationIcon = null
                 deleteMenuItem?.isVisible = false
-            }
-        }
-    }
-
-    private fun setupBottomNavigation() {
-        bottomNavigation.setOnItemSelectedListener { item ->
-            if (adapter.isSelectionMode) {
-                adapter.clearSelection()
-            }
-            when (item.itemId) {
-                R.id.nav_mobile_money -> {
-                    viewModel.selectProvider(ProviderFilter.MOBILE_MONEY)
-                    true
-                }
-                R.id.nav_orange_money -> {
-                    viewModel.selectProvider(ProviderFilter.ORANGE_MONEY)
-                    true
-                }
-                else -> false
             }
         }
     }
@@ -206,9 +192,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    viewModel.filteredMessages.collect { messages ->
+                    viewModel.allMessages.collect { messages ->
                         viewModel.updateMessages(messages)
                         adapter.submitList(messages)
+                        updateSummaryHeader(messages)
                         updateUiState(messages.isEmpty())
                     }
                 }
@@ -218,14 +205,24 @@ class MainActivity : AppCompatActivity() {
                         progressBar.visibility = if (isSyncing) View.VISIBLE else View.GONE
                     }
                 }
-
-                launch {
-                    viewModel.selectedProvider.collect {
-                        updateUiState(viewModel.filteredMessages.value.isEmpty())
-                    }
-                }
             }
         }
+    }
+
+    private fun updateSummaryHeader(messages: List<PaymentMessage>) {
+        val totalCount = messages.size
+        val totalAmountDouble = messages.sumOf {
+            it.amount.replace(",", "").toDoubleOrNull() ?: 0.0
+        }
+
+        val formattedAmount = if (totalAmountDouble % 1.0 == 0.0) {
+            String.format(Locale.getDefault(), "%,d XAF", totalAmountDouble.toLong())
+        } else {
+            String.format(Locale.getDefault(), "%,.2f XAF", totalAmountDouble)
+        }
+
+        tvTotalTransactions.text = totalCount.toString()
+        tvTotalAmount.text = formattedAmount
     }
 
     private fun checkAndRequestPermissions() {
@@ -233,10 +230,10 @@ class MainActivity : AppCompatActivity() {
             btnPermission.visibility = View.GONE
             registerSmsObserver()
             viewModel.syncInbox()
-            com.example.paymentreceiver.service.PaymentReceiverService.startService(this)
-            com.example.paymentreceiver.worker.ServerSyncManager.startSyncLoop(this)
-            com.example.paymentreceiver.worker.SyncScheduler.schedulePeriodicSync(this)
-            com.example.paymentreceiver.worker.SyncScheduler.scheduleImmediateSync(this)
+            PaymentReceiverService.startService(this)
+            ServerSyncManager.startSyncLoop(this)
+            SyncScheduler.schedulePeriodicSync(this)
+            SyncScheduler.scheduleImmediateSync(this)
         } else {
             showPermissionNeededUi()
             requestSmsPermissions()
@@ -249,12 +246,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestSmsPermissions() {
-        requestPermissionLauncher.launch(
-            arrayOf(
-                Manifest.permission.READ_SMS,
-                Manifest.permission.RECEIVE_SMS
-            )
+        val permissions = mutableListOf(
+            Manifest.permission.READ_SMS,
+            Manifest.permission.RECEIVE_SMS
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        requestPermissionLauncher.launch(permissions.toTypedArray())
     }
 
     private fun registerSmsObserver() {
@@ -302,8 +301,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (isEmpty) {
-            val providerName = viewModel.selectedProvider.value.displayName
-            tvEmptyState.text = "No payment messages found for $providerName."
+            tvEmptyState.text = "No payment messages from MobileMoney or OrangeMoney found."
             btnPermission.visibility = View.GONE
             emptyStateLayout.visibility = View.VISIBLE
             recyclerView.visibility = View.GONE

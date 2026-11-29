@@ -7,6 +7,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 class PaymentReceiverService : Service() {
 
     private var smsObserver: ContentObserver? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     companion object {
         private const val CHANNEL_ID = "payment_receiver_service_channel"
@@ -45,6 +48,7 @@ class PaymentReceiverService : Service() {
         val notification = createNotification()
         startForeground(NOTIFICATION_ID, notification)
         registerSmsObserver()
+        registerNetworkCallback()
         SyncScheduler.schedulePeriodicSync(this)
         ServerSyncManager.startSyncLoop(this)
     }
@@ -53,6 +57,7 @@ class PaymentReceiverService : Service() {
         val notification = createNotification()
         startForeground(NOTIFICATION_ID, notification)
         registerSmsObserver()
+        registerNetworkCallback()
         SyncScheduler.schedulePeriodicSync(this)
         ServerSyncManager.startSyncLoop(this)
         return START_STICKY
@@ -72,8 +77,41 @@ class PaymentReceiverService : Service() {
 
     override fun onDestroy() {
         unregisterSmsObserver()
+        unregisterNetworkCallback()
         ServerSyncManager.stopSyncLoop()
         super.onDestroy()
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallback == null) {
+            try {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                networkCallback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        super.onAvailable(network)
+                        ServerSyncManager.startSyncLoop(applicationContext)
+                        SyncScheduler.scheduleImmediateSync(applicationContext)
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    cm.registerDefaultNetworkCallback(networkCallback!!)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        networkCallback?.let {
+            try {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(it)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            networkCallback = null
+        }
     }
 
     private fun registerSmsObserver() {
@@ -119,7 +157,7 @@ class PaymentReceiverService : Service() {
             ).apply {
                 description = "Monitors payment messages and synchronizes in the background"
             }
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
         }
     }

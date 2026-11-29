@@ -106,12 +106,12 @@ class PaymentMessageAdapter : ListAdapter<PaymentMessage, PaymentMessageAdapter.
                 tvAmount.visibility = View.GONE
             }
 
-//            if (message.senderName.isNotBlank()) {
-//                tvSenderName.text = "Sender Name: ${message.senderName}"
-//                tvSenderName.visibility = View.VISIBLE
-//            } else {
-//                tvSenderName.visibility = View.GONE
-//            }
+            if (message.senderName.isNotBlank()) {
+                tvSenderName.text = "Sender Name: ${message.senderName}"
+                tvSenderName.visibility = View.VISIBLE
+            } else {
+                tvSenderName.visibility = View.GONE
+            }
 
             if (message.senderNumber.isNotBlank()) {
                 tvSenderNumber.text = "Sender Number: ${message.senderNumber}"
