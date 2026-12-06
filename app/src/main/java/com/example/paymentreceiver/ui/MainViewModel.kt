@@ -57,31 +57,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateMessages(temp: List<PaymentMessage>) {
         _messages.clear()
         _messages.addAll(temp)
-        sendToServer()
+//        sendToServer()
     }
 
-    fun sendToServer() {
-        val pendingMessages = _messages.filter { !it.isSynced }
-        if (pendingMessages.isEmpty()) return
-
-        val listOfPaymentDetails = JSONObject(Gson().toJson(Messages(pendingMessages)))
-        val params = hashMapOf<String, Any>("messages" to listOfPaymentDetails)
-        Log.d("Messages", params.toString())
-
-        restRepo.query(params, object : RestRepository.OnQueryListener {
-            override fun onSuccess(result: String) {
-                viewModelScope.launch {
-                    val ids = pendingMessages.map { it.id }.filter { it != 0L }
-                    if (ids.isNotEmpty()) {
-                        repository.markAsSynced(ids)
-                        SyncNotificationManager.showSyncSuccessNotification(getApplication(), ids.size)
-                    }
-                }
-            }
-
-            override fun onError(error: String?) {
-                Log.e("MainViewModel", "Server sync error: $error")
-            }
-        })
-    }
+//    fun sendToServer() {
+//        val pendingMessages = _messages.filter { !it.isSynced }
+//        if (pendingMessages.isEmpty()) return
+//
+//        val listOfPaymentDetails = JSONObject(Gson().toJson(Messages(pendingMessages)))
+////        val params = hashMapOf<String, JSONObject>("messages" to listOfPaymentDetails)
+//        val params = JSONObject()
+//        params.put("messages", listOfPaymentDetails)
+//        Log.d("Messages", params.toString())
+//
+//
+//        restRepo.query(params, object : RestRepository.OnQueryListener {
+//            override fun onSuccess(result: String) {
+//                viewModelScope.launch {
+//                    val ids = pendingMessages.map { it.id }.filter { it != 0L }
+//                    if (ids.isNotEmpty()) {
+//                        repository.markAsSynced(ids)
+//                        SyncNotificationManager.showSyncSuccessNotification(getApplication(), ids.size)
+//                    }
+//                }
+//            }
+//
+//            override fun onError(error: String?) {
+//                Log.e("MainViewModel", "Server sync error: $error")
+//            }
+//        })
+//    }
 }

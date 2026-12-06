@@ -30,7 +30,7 @@ class RestRepository {
         if (messagesList.isEmpty()) return false
 
         try {
-            val url = "https://parseapi.back4app.com/functions/updateTransactionStatus"
+            val url = "https://parseapi.back4app.com/functions/updateTransactionStatusV1"
 
             val jsonWrapper = JSONObject(Gson().toJson(MessagesWrapper(messagesList)))
             val params = JSONObject()
@@ -63,42 +63,42 @@ class RestRepository {
         }
     }
 
-    fun query(params: HashMap<String, Any>, listener: OnQueryListener) {
-        val url = "https://parseapi.back4app.com/functions/updateTransactionStatus"
-
-        val mediaType = "application/json;charset=utf-8".toMediaType()
-        val requestBody = JSONObject(params).toString().toRequestBody(mediaType)
-
-        val request = Request.Builder()
-            .url(url)
-            .post(requestBody)
-            .addHeader("Content-Type", "application/json")
-            .addHeader("X-Parse-Application-Id", APPLICATION_ID)
-            .addHeader("X-Parse-REST-API-Key", CLIENT_KEY)
-            .build()
-
-        client.newCall(request).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                call.cancel()
-                listener.onError(e.localizedMessage)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                try {
-                    val responseBody = response.body?.string().toString()
-                    val json = JSONObject(responseBody)
-
-                    if (json.has("error")) {
-                        listener.onError(json.getString("error"))
-                    } else {
-                        listener.onSuccess(json.getString("result"))
-                    }
-                } catch (e: Exception) {
-                    listener.onError(e.localizedMessage)
-                }
-            }
-        })
-    }
+//    fun query(params: JSONObject, listener: OnQueryListener) {
+//        val url = "https://parseapi.back4app.com/functions/updateTransactionStatus"
+//
+//        val mediaType = "application/json;charset=utf-8".toMediaType()
+//        val requestBody = params.toString().toRequestBody(mediaType)
+//
+//        val request = Request.Builder()
+//            .url(url)
+//            .post(requestBody)
+//            .addHeader("Content-Type", "application/json")
+//            .addHeader("X-Parse-Application-Id", APPLICATION_ID)
+//            .addHeader("X-Parse-REST-API-Key", CLIENT_KEY)
+//            .build()
+//
+//        client.newCall(request).enqueue(object : Callback {
+//            override fun onFailure(call: Call, e: IOException) {
+//                call.cancel()
+//                listener.onError(e.localizedMessage)
+//            }
+//
+//            override fun onResponse(call: Call, response: Response) {
+//                try {
+//                    val responseBody = response.body?.string().toString()
+//                    val json = JSONObject(responseBody)
+//
+//                    if (json.has("error")) {
+//                        listener.onError(json.getString("error"))
+//                    } else {
+//                        listener.onSuccess(json.getString("result"))
+//                    }
+//                } catch (e: Exception) {
+//                    listener.onError(e.localizedMessage)
+//                }
+//            }
+//        })
+//    }
 
     interface OnQueryListener {
         fun onSuccess(result: String)
